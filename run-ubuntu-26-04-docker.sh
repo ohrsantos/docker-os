@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 CONTAINER_HOST_NAME="ubuntu-26-04-docker"
@@ -39,6 +39,7 @@ MOUNTS=(
     -v "$HOST_HOME/.local:$CONTAINER_HOME/.local:rw"
     -v "$HOST_HOME/.cargo:$CONTAINER_HOME/.cargo:rw"
     -v "$HOST_HOME/br-partners:$CONTAINER_HOME/br-partners:rw"
+    -v "$HOST_HOME/tmp:$CONTAINER_HOME/tmp:rw"
 )
 
 for path in .ssh .aws .zsh .zshenv .zshrc .config; do
@@ -48,6 +49,14 @@ for path in .ssh .aws .zsh .zshenv .zshrc .config; do
     else
         echo "Warning: $host_path does not exist on host; mount skipped." >&2
     fi
+done
+
+# Leading arguments matching host:container port syntax (e.g. 8080:8080) are
+# treated as -p mappings; the remaining arguments become the container command.
+PORTS=()
+while [ "$#" -gt 0 ] && [[ "$1" =~ ^([0-9.]+:)?[0-9]+:[0-9]+(/(tcp|udp))?$ ]]; do
+    PORTS+=( -p "$1" )
+    shift
 done
 
 CONTAINER_CMD=(zsh)
@@ -65,5 +74,6 @@ docker run --rm -it \
     -e XDG_DATA_HOME="$CONTAINER_HOME/.local/share/ubuntu-26-04" \
     -e XDG_STATE_HOME="$CONTAINER_HOME/.local/state/ubuntu-26-04" \
     -w "$CONTAINER_HOME" \
+    "${PORTS[@]}" \
     ubuntu-26-04:latest \
     "${CONTAINER_CMD[@]}"
