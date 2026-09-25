@@ -65,6 +65,9 @@ fi
 echo "$TARGET_USER ALL=(ALL) NOPASSWD:ALL" > "/etc/sudoers.d/90-$TARGET_USER"
 chmod 0440 "/etc/sudoers.d/90-$TARGET_USER"
 
+# Bind-mounted repos keep the host UID/GID, which git otherwise flags as dubious ownership.
+git config --system --add safe.directory '*'
+
 cd "$HOME_DIR"
 
 # Interactive session: avoid su -c so Ctrl+C stops commands without killing the container.
