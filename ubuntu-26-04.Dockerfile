@@ -10,6 +10,7 @@ RUN apt update &&                                                               
     apt install -y --no-install-recommends                                                         \
         apt-transport-https                                                                        \
         awscli                                                                                     \
+        bat                                                                                        \
         build-essential                                                                            \
         ca-certificates                                                                            \
         cmake                                                                                      \

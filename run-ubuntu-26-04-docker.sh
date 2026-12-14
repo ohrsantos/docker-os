@@ -51,22 +51,57 @@ for path in .ssh .aws .zsh .zshenv .zshrc .config; do
     fi
 done
 
-# Leading arguments matching host:container port syntax (e.g. 8080:8080) are
-# treated as -p mappings; the remaining arguments become the container command.
+# Leading --name NAME, --detach, and host:container port arguments become Docker options;
+# the remaining arguments become the container command.
 PORTS=()
-while [ "$#" -gt 0 ] && [[ "$1" =~ ^([0-9.]+:)?[0-9]+:[0-9]+(/(tcp|udp))?$ ]]; do
-    PORTS+=( -p "$1" )
-    shift
+CONTAINER_NAME=""
+CONTAINER_DETACHED=false
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "--name" ]; then
+        if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+            echo "Error: --name requires a non-empty container name." >&2
+            exit 2
+        fi
+        if [ -n "$CONTAINER_NAME" ]; then
+            echo "Error: --name may only be specified once." >&2
+            exit 2
+        fi
+        CONTAINER_NAME="$2"
+        shift 2
+    elif [ "$1" = "--detach" ]; then
+        if [ "$CONTAINER_DETACHED" = true ]; then
+            echo "Error: --detach may only be specified once." >&2
+            exit 2
+        fi
+        CONTAINER_DETACHED=true
+        shift
+    elif [[ "$1" =~ ^([0-9.]+:)?[0-9]+:[0-9]+(/(tcp|udp))?$ ]]; then
+        PORTS+=( -p "$1" )
+        shift
+    else
+        break
+    fi
 done
+
+NAME_ARGS=()
+if [ -n "$CONTAINER_NAME" ]; then
+    NAME_ARGS+=( --name "$CONTAINER_NAME" )
+fi
+
+RUN_ARGS=(--rm -it)
+if [ "$CONTAINER_DETACHED" = true ]; then
+    RUN_ARGS=(-d)
+fi
 
 CONTAINER_CMD=(zsh)
 if [ "$#" -gt 0 ]; then
     CONTAINER_CMD=("$@")
 fi
 
-docker run --rm -it \
+docker run "${RUN_ARGS[@]}" \
     --init \
     --hostname "$CONTAINER_HOST_NAME" \
+    "${NAME_ARGS[@]}" \
     "${MOUNTS[@]}" \
     -e USERNAME="$HOST_USER" \
     -e USER_UID="$HOST_UID" \
